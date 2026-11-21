@@ -18,6 +18,18 @@ uint32_t get_funct3(uint32_t inst){
     return ( inst >> 12 ) & 0x7;
 }
 
+uint32_t get_rs2(uint32_t inst){
+    return (inst >> 20) & 0x1F;
+} 
+
+uint32_t get_funct7(uint32_t inst){
+    return (inst >> 25);
+}
+
+/*uint32_t get_funct7(uint32_t inst){
+    return (inst >> 25); & 0x7F;
+}*/
+
 int main(){
     uint32_t inst;
     while (std::cin >> std::hex >> inst) {
@@ -26,6 +38,8 @@ int main(){
         printf("rd =  x%u\n", get_rd(inst));
         printf("funct3 = %u\n", get_funct3(inst));
         printf("rs1 = x%u\n", get_rs1(inst));
+        printf("rs2   = x%u\n", get_rs2(inst));
+        printf("funct7 = 0x%02X\n",get_funct7(inst));
         printf("---\n");
 
     }
