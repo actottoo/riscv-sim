@@ -41,8 +41,7 @@ int32_t get_imm(uint32_t inst){
 
 char get_format(uint32_t opcode){
     switch (opcode) {
-        case 0x33: 
-        return 'R';
+        case 0x33: return 'R';
         case 0x13: 
         case 0x03: 
         case 0x67: 
@@ -56,6 +55,51 @@ char get_format(uint32_t opcode){
         default: return '?';
 
 
+    }
+}
+
+void print_asm(uint32_t inst){
+    uint32_t opcode = get_opcode(inst);
+    uint32_t rd = get_rd(inst);
+    uint32_t f3 = get_funct3(inst);
+    uint32_t rs1 = get_rs1(inst);
+    uint32_t rs2 = get_rs2(inst);
+    uint32_t f7 = get_funct7(inst);
+    int32_t imm = get_imm(inst);
+
+    switch (opcode) {
+        case 0x33:
+           if (f3 == 0 && f7 == 0x00) {
+            printf("add x%u, x%u, x%u\n", rd ,rs1, rs2);
+           }
+           
+           else if (f3 == 0 && f7 ==0x20){
+            printf("sub x%u, x%u, x%u\n", rd, rs1, rs2 );
+           }
+
+           else {
+            printf("unknown\n");
+           }
+
+           break;
+        case 0x13:
+           if (f3 == 0) {
+            printf("addi x%u, x%u, %d\n", rd, rs1 , imm );
+           }
+           else{
+            printf("unknown\n");
+           }
+           break;
+        case 0x03:
+           if (f3 == 2) {
+            printf("lw x%u, %d(x%u)\n", rd, imm, rs1 ); 
+           }
+           else{
+            printf("unknown\n");
+           }
+           break;
+        default:
+            printf("unknown\n");
     }
 }
 
@@ -78,6 +122,8 @@ int main(){
         printf("funct7 = 0x%02X\n",get_funct7(inst));
         printf("imm_i  = %d\n", get_imm(inst));
         printf("format  = %c\n", get_format(get_opcode(inst)));
+        printf("asm   = ");
+        print_asm(inst);
         printf("---\n");
 
     }
