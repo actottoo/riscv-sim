@@ -39,7 +39,25 @@ int32_t get_imm(uint32_t inst){
    
     }
 
+char get_format(uint32_t opcode){
+    switch (opcode) {
+        case 0x33: 
+        return 'R';
+        case 0x13: 
+        case 0x03: 
+        case 0x67: 
+        case 0x73:
+        return 'I';
+        case 0x23: return 'S';
+        case 0x63: return 'B';
+        case 0x37:
+        case 0x17: return 'U';
+        case 0x6F: return 'J';
+        default: return '?';
 
+
+    }
+}
 
 
 
@@ -59,6 +77,7 @@ int main(){
         printf("rs2    = x%u\n", get_rs2(inst));
         printf("funct7 = 0x%02X\n",get_funct7(inst));
         printf("imm_i  = %d\n", get_imm(inst));
+        printf("format  = %c\n", get_format(get_opcode(inst)));
         printf("---\n");
 
     }
