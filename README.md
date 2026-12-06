@@ -1,105 +1,62 @@
 # riscv-sim
 
-C++로 만드는 RISC-V RV32I 명령어 시뮬레이터 (진행 중)
+C++로 만드는 RISC-V RV32I 명령어 디코더 → 시뮬레이터 (진행 중)
 
-## 목표
-휴학 중 부족한 실습 경험을 키우기 위해 직접 rc32i 명령어 시뮬레이터 제작  (한두 문장: 왜 만드는지)
+이론으로 배운 RISC-V 명령어 구조를 직접 코드로 구현해 보려고 시작했다
+이론으로는 공부했지만 실습을 해본 경험이 적고 이론 학습을 할 때도 실습을 해본적이 적어 이론을 공부 할 때 어떻게 작동하는지 구상이 잘 안되어 직접 해보게 되었다
 
 ## 지금 되는 것
-- 32비트 명령어(16진수)를 넣으면 opcode, rd, rs1, funct3 를 잘라서 출력 rs2 나 그 외 fucnt 도 가능
-  I포맷 즉시값 부호 확장(-2048~2047)
+- 32비트 명령어(16진수)를 넣으면 opcode · rd · funct3 · rs1 · rs2 · funct7 칸을 잘라 출력
+- I 포맷 즉시값을 부호 있는 수로 출력 (−2048 ~ 2047)
+- opcode로 포맷(R / I / S / B / U / J) 판별
+- 어셈블리 한 줄로 출력(디스어셈블): `add`, `sub`, `addi`, `lw`
+  - 아직 모르는 명령은 `unknown`
 
 ## 실행 방법
 ```
 g++ -std=c++17 -Wall -o decode src/main.cpp
-echo 00500093 | ./decode
+echo 00578833 | ./decode
 ```
 
-## 결과 로그
+## 구조
 ```
-lsshu@cjlabtop:~/riscv-sim$ g++ -std=c++17 -Wall -o decode src/main.cpp
-lsshu@cjlabtop:~/riscv-sim$ echo 00600093 | ./decode
-inst  = 0x00600093
-opcode = 0x13
-rd =  x1
-funct3 = 0
-rs1 = x0
----
+16진수 입력 → 칸 자르기(get_opcode … get_imm) → 포맷 판별(get_format) → 어셈블리 출력(print_asm)
+```
+| 함수 | 하는 일 |
+|---|---|
+| `get_opcode`, `get_rd`, `get_funct3`, `get_rs1`, `get_rs2`, `get_funct7` | 시프트(`>>`)와 마스크(`&`)로 비트 칸 자르기 |
+| `get_imm` | 위 12비트를 부호 있는 즉시값으로 |
+| `get_format` | opcode → 포맷 글자 |
+| `print_asm` | opcode로 갈래를 나누고, funct3·funct7로 명령 이름을 골라 출력 |
 
-lsshu@cjlabtop:~/riscv-sim$ cat docs/step1-result.txt
-inst  = 0x00500093
-opcode = 0x13
-rd =  x1
-funct3 = 0
-rs1 = x0
-rs2   = x5
-funct7 = 0x00
-imm_i = 5
----
-inst  = 0x002081B3
-opcode = 0x33
-rd =  x3
-funct3 = 0
-rs1 = x1
-rs2   = x2
-funct7 = 0x00
-imm_i = 2
----
-inst  = 0x407302B3
-opcode = 0x33
-rd =  x5
-funct3 = 0
-rs1 = x6
-rs2   = x7
-funct7 = 0x20
-imm_i = 1031
----
-inst  = 0x0000A303
-opcode = 0x03
-rd =  x6
-funct3 = 2
-rs1 = x1
-rs2   = x0
-funct7 = 0x00
-imm_i = 0
----
-inst  = 0xFFB30393
-opcode = 0x13
-rd =  x7
-funct3 = 0
-rs1 = x6
-rs2   = x27
-funct7 = 0x7F
-imm_i = -5
----
-inst  = 0x80000413
-opcode = 0x13
-rd =  x8
-funct3 = 0
-rs1 = x0
-rs2   = x0
-funct7 = 0x40
-imm_i = -2048
----
-inst  = 0x7FF00493
-opcode = 0x13
-rd =  x9
-funct3 = 0
-rs1 = x0
-rs2   = x31
-funct7 = 0x3F
-imm_i = 2047
----
+## 설계 선택
+- **opcode부터 본다**: 모든 포맷에서 opcode 자리(아래 7비트)가 같아서, 나머지 비트를 어떻게 자를지 opcode로 먼저 정할 수 있다.
+- **add는 funct7까지 검사한다**: opcode·funct3만 보면 `mul`(022081B3)이 `add`로 잘못 해독된다. funct7이 0x00일 때만 add.
+- **모르는 명령은 `unknown`**: 틀린 이름을 찍는 것보다 모른다고 하는 쪽이 디버깅에 안전하다.
+- **즉시값은 `int32_t`로 계산**: `uint32_t`에서 4096을 빼면 음수가 되지 못하고 한 바퀴 돈다(랩어라운드). 그래서 `(int32_t)v - 4096`.
 
-## 확인방법 
- 어셈블로로 만든 기대값 표와 대조, 경계값 -2048~2047
+## 검증
+- llvm-mc로 만든 기대값 표와 출력 대조
+- 교재(Hennessy & Patterson RISC-V판) 2장 예제 `00578833` → `add x16, x15, x5` 일치
+- 경계값: `80000413` → −2048, `7FF00493` → 2047
+- 전체 결과: [1단계 결과](docs/step1-result.txt) · [2단계 결과](docs/step2-result.txt)
 
-## 막혔던 문제와 해결
-- ___
-1.첫 회차라 크게 어려움 없이 해결
-2.  (v >> 20) & 0x800 으로 11번째 비트 외엔느 마스킹 후 최상위 비트인 11번 비트가 1인지 0인지 알기 위해 2048(2^11) 으로 값 비교 후 4096을 뺄지 말지 결정
+```
+inst   = 0x00578833
+format = R
+asm    = add x16, x15, x5
+```
+
+## 막혔던 점과 배운 점
+-  즉시값 앞에 x를 붙였다 → 레지스터와 즉시값 구분 
 
 ## AI 활용 기록
 | 날짜 | AI에게 시킨 일 | AI가 틀리거나 애매했던 점 | 검증 방법 | 배운 점 |
 |---|---|---|---|---|
-| 2026-11-15 | 0x00C00513 해독 | ai 같은 경우 addi x10, x0, 12 를 li a0, 12 로도 쓴다고 했는데 rars 에서는 그렇게 쓰지 않음 | 내 decode 출력, RARS Code 칸  |일치 (rd x10, rs1 x0, funct3 0) / Code 0x00c00513 |  |
+| 2026-11-15 | `00C00513` 해독 | `li a0, 12`로도 쓴다고 함 → 맞는 말이었음(li는 addi로 바뀌는 가짜 명령) | 내 decode 출력, RARS Code 칸 | 가짜 명령은 어셈블러 편의, 기계어엔 addi만 있음 |
+| 2026-12-06 | 기계어 5개 포맷·어셈블리 표 | 틀린 칸 없음. `FFF34293`을 `not`으로도 씀 | 내 decode로 포맷 5/5 일치 확인 |  not = xori −1 (not 은 가짜 명령이다. riscv 교재 2장을 보면 riscv 는 not 명령을 따로 두지 않고 모든 비트가 1인 값과 xor 로 같은 일은 한다. 이것이 가능한 이유는 부호 확장 덕분이다  ) |
+| 2026-12-06 | print_asm 코드 리뷰 | 「S·B·U·J 미처리」 지적 → 참이지만 버그가 아니라 미구현 | `00112623` 입력 → format S, asm unknown | 버그와 미구현 구분하기 |
+
+## 다음 계획
+- S · B 포맷 즉시값 조립 → `sw`, `beq` 출력
+- 레지스터 32개를 만들어 명령을 실제로 실행
