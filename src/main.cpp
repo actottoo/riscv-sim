@@ -121,8 +121,8 @@ int main(){
         printf("rs2    = x%u\n", get_rs2(inst));
         printf("funct7 = 0x%02X\n",get_funct7(inst));
         printf("imm_i  = %d\n", get_imm(inst));
-        printf("format  = %c\n", get_format(get_opcode(inst)));
-        printf("asm   = ");
+        printf("format = %c\n", get_format(get_opcode(inst)));
+        printf("asm    = ");
         print_asm(inst);
         printf("---\n");
 
